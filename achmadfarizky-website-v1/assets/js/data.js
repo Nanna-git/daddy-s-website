@@ -105,6 +105,9 @@ STORIES.sort((a, b) => {
   return b.date.localeCompare(a.date);
 });
 
+// Sections that have a page; every other link is '#'.
+export const PAGES = { university: 'university.html', telkomsel: 'telkomsel.html', trying: 'trying.html', ericsson: 'ericsson.html', kanzway: 'kanzway.html', community: 'community.html', jhah: 'jhah.html', portfolio: 'portfolio.html', writing: 'writing.html' };
+
 // The seven career phases (Chapters sheet, timeline spine).
 export const PHASES = [
   { id: 'university', name: 'University', years: '2000–2005' },

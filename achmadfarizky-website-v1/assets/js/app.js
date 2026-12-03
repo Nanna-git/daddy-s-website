@@ -1,9 +1,7 @@
-import { TOPICS, STORIES, PHASES, MORE, TOC } from './data.js';
+import { TOPICS, STORIES, PHASES, MORE, TOC, PAGES } from './data.js';
 import { renderDiorama } from './still.js';
 import { sceneHTML, povOf, travel, cameraMove } from './board.js';
 
-// sections that have a page; every other link is '#'
-const PAGES = { university: 'university.html', telkomsel: 'telkomsel.html', trying: 'trying.html', ericsson: 'ericsson.html', kanzway: 'kanzway.html', community: 'community.html', jhah: 'jhah.html', portfolio: 'portfolio.html', writing: 'writing.html' };
 // Scene props per Home view, copied from the boards H01, H02, H02b, H03, H04, H05 (the text painted into the room).
 const HOME_VIEWS = [
   { cam: 'pov', side: 'right' },

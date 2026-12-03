@@ -2,6 +2,7 @@
 // drawn by the canvas engine (canvas-diorama.js) at 1440 × 900, plus that board's overlay.
 // The page picks its section with <body data-section="…">.
 import { sceneHTML, cameraMove, viaMove, povOf, warm } from './board.js';
+import { PHASES, MORE, TOC, PAGES } from './data.js';
 
 // cam / uv / ut are copied from the boards U01…U11, TK01…TK10, YT01…YT05, ER01…ER15, KZ01…KZ07, LC01…LC09, JH01…JH10, PF01…PF13 and WR01…WR05 (ut = the text painted into the scene).
 // moves: how the camera gets from each view to the next one:
@@ -204,6 +205,7 @@ function draw(i) {
 function fit() {
   const sc = $('.u-scene', views[0]);
   const w = sc.clientWidth, h = sc.clientHeight;
+  if (!w) return; // article mode: nothing to fit
   root.style.setProperty('--cover', Math.max(w / 1440, h / 900));
   root.style.setProperty('--contain', Math.min(window.innerWidth / 1440, window.innerHeight / 900));
 }
@@ -220,6 +222,7 @@ function applyTheme(theme, save) {
   $('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#0B1222' : '#F4F1EA');
   if (save) store.set('theme', theme);
   [active - 1, active, active + 1].forEach(draw);
+  if (root.dataset.mode === 'article') drawStill();
 }
 $$('[data-theme-set]').forEach((b) => b.addEventListener('click', () => applyTheme(b.dataset.themeSet, true)));
 $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => applyTheme(isDark() ? 'light' : 'dark', true)));
@@ -310,8 +313,9 @@ function moveTo(next, opts, move, pair) {
 $$('[data-next]').forEach((b) => b.addEventListener('click', () => step(1, { focus: true })));
 
 let wheelSum = 0, wheelTimer = 0;
+const reading = () => root.dataset.mode === 'article'; // the article scrolls like a normal page
 window.addEventListener('wheel', (e) => {
-  if (phoneQuery.matches) return;
+  if (phoneQuery.matches || reading() || !chapters.hidden) return;
   e.preventDefault();
   if (performance.now() < lockUntil) { wheelSum = 0; return; }
   wheelSum += e.deltaY;
@@ -321,8 +325,8 @@ window.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeHudMenu(); return; }
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'Escape') { closeChapters() || closeHudMenu(); return; }
+  if (e.altKey || e.ctrlKey || e.metaKey || reading() || !chapters.hidden) return;
   const onControl = e.target.closest('button, a, [role="button"]');
   switch (e.key) {
     case 'ArrowDown': case 'ArrowRight': case 'PageDown': e.preventDefault(); step(1, { focus: true }); break;
@@ -339,7 +343,7 @@ document.addEventListener('touchstart', (e) => {
   if (e.touches.length === 1) touch = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: performance.now(), top: $('#views').scrollTop };
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
-  if (!touch) return;
+  if (!touch || reading() || !chapters.hidden) return;
   const p = e.changedTouches[0], dy = touch.y - p.clientY, dx = touch.x - p.clientX, dt = performance.now() - touch.t, st = touch;
   touch = null;
   if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) || Math.abs(dy) / dt < 0.3) return;
@@ -353,13 +357,145 @@ document.addEventListener('touchend', (e) => {
 
 /* ================================================================ HUD menu */
 const hudMenu = $('#hud-menu'), hudBtn = $('.hud-menu-btn');
-function closeHudMenu() { hudMenu.classList.remove('is-open'); hudBtn.setAttribute('aria-expanded', 'false'); }
+function closeHudMenu() { const open = hudMenu.classList.contains('is-open'); hudMenu.classList.remove('is-open'); hudBtn.setAttribute('aria-expanded', 'false'); return open; }
 hudBtn.addEventListener('click', () => {
   const open = !hudMenu.classList.contains('is-open');
   hudMenu.classList.toggle('is-open', open);
   hudBtn.setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('pointerdown', (e) => { if (!hudMenu.contains(e.target)) closeHudMenu(); });
+
+/* ================================================================ Chapters sheet and article mode (as on Home) */
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const here = (id) => (id === SLUG ? ' aria-current="page"' : '');
+const pageName = (href) => [...PHASES, ...MORE].find((p) => PAGES[p.id] === href)?.name;
+
+// The article is the views' own text, one section per view (related stories become a plain list).
+const article = views.map((v, k) => {
+  const parts = $$('.u-over > .u-copy, .u-over > .u-col, .u-over > .u-card', v).map((el) => {
+    if (el.matches('.u-card')) {
+      return `<h2>${esc($('h2', el).textContent.replace(/^→\s*|:$/g, ''))}</h2><ul class="art-stories">${$$('a.u-story', el).map((a) =>
+        `<li><a href="${esc(a.getAttribute('href'))}">${esc($('strong', a).textContent)}</a></li>`).join('')}</ul>`;
+    }
+    const c = el.cloneNode(true);
+    $$('.next-row', c).forEach((n) => n.remove());
+    return c.innerHTML;
+  }).join('');
+  return parts && `<section id="a-${SLUG}-${k + 1}" class="art-sec">${parts}</section>`;
+}).join('');
+const nextHref = $('a.next-link', views[TOTAL - 1])?.getAttribute('href');
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="article-mode" id="article-mode">
+    <header class="art-header">
+      <a class="art-brand" href="index.html"><span class="af-mark af-36" aria-hidden="true">AF</span><span>Achmad Farizky</span></a>
+      <div class="art-actions">
+        <div class="seg seg-chip" role="group" aria-label="Reading mode">
+          <button type="button" data-mode-set="scene" aria-pressed="false">Scene</button>
+          <button type="button" data-mode-set="article" aria-pressed="true">Article</button>
+        </div>
+        <button type="button" class="round-chip" data-theme-toggle aria-label="Switch colour mode"><svg class="ic ic-18"><use href="#i-moon"/></svg></button>
+      </div>
+    </header>
+    <div class="art-body">
+      <nav class="art-toc" aria-label="Chapters">
+        <span class="t-label">Chapters</span>
+        <ul>${TOC.map((t) => `<li><a href="${t.id === 'home' ? 'index.html' : PAGES[t.id] || '#'}"${t.id === SLUG ? ' aria-current="true"' : ''}>${esc(t.name)}</a></li>`).join('')}</ul>
+      </nav>
+      <article class="art-main">
+        <div class="art-still" id="art-still"></div>
+        ${article}
+        ${nextHref && nextHref !== '#' ? `<div class="art-next"><a class="btn-coral" href="${esc(nextHref)}">Next section</a><span>${esc(pageName(nextHref) || '')}</span></div>` : ''}
+      </article>
+    </div>
+  </div>
+  <div class="chapters" id="chapters" hidden>
+    <div class="chapters-scrim" data-close-chapters></div>
+    <aside class="chapters-sheet" role="dialog" aria-modal="true" aria-labelledby="chapters-title">
+      <div class="sheet-head">
+        <h2 id="chapters-title">Chapters</h2>
+        <button type="button" class="round-chip" data-close-chapters aria-label="Close chapters"><svg class="ic ic-18 bold"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="sheet-scroll">
+        <a href="index.html" class="home-row">Home <span>6 views</span></a>
+        <div class="phase-block">
+          <span class="t-label">My story · 2000 → now</span>
+          <div class="phase-list">${PHASES.map((p) => `<a class="phase-row" href="${PAGES[p.id] || '#'}"${here(p.id)}><span class="phase-dot" aria-hidden="true"></span><span class="phase-name">${esc(p.name)}</span><span class="phase-years">${p.years}</span></a>`).join('')}</div>
+        </div>
+        <div class="more-grid">${MORE.map((m) => `<a href="${PAGES[m.id] || '#'}"${here(m.id)}>${esc(m.name)}</a>`).join('')}</div>
+      </div>
+      <div class="sheet-foot">
+        <a class="btn-coral btn-block" href="stories.html">Story library</a>
+        <div class="sheet-opts">
+          <label class="check"><input type="checkbox" id="reduce-toggle">Reduce motion</label>
+          <a href="#" class="accent-link" data-mode-link="article">Read as article</a>
+        </div>
+      </div>
+    </aside>
+  </div>`);
+// two views in a row under the same heading ("What I learned"): the article shows it once
+$$('.art-sec').reduce((prev, sec) => { const h = $('h2', sec), t = h?.textContent ?? null; if (h && t === prev) h.remove(); return t; }, null);
+
+function drawStill() {
+  const v = VIEWS[0];
+  $('#art-still').innerHTML = sceneHTML({ scene: SCENE, cam: v.cam, uv: v.uv, ut: '', side: 'center', nofog: 'true', dark: isDark(), w: 700, h: 220, inset: false });
+}
+function applyMode(mode, save) {
+  root.dataset.mode = mode;
+  $$('[data-mode-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modeSet === mode)));
+  if (save) store.set('af-mode', mode);
+  if (mode === 'article') {
+    drawStill();
+    const target = document.getElementById(`a-${SLUG}-${active + 1}`);
+    requestAnimationFrame(() => { if (active > 0 && target) target.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); });
+  } else {
+    window.scrollTo(0, 0);
+    fit();
+  }
+}
+$$('[data-mode-set]').forEach((b) => b.addEventListener('click', () => { closeHudMenu(); applyMode(b.dataset.modeSet, true); }));
+$$('#article-mode [data-theme-toggle]').forEach((b) => b.addEventListener('click', () => applyTheme(isDark() ? 'light' : 'dark', true)));
+
+function applyReduce(on, save) {
+  root.classList.toggle('reduce-motion', on);
+  $('#reduce-toggle').checked = on;
+  if (save) store.set('af-reduce', on ? '1' : '0');
+}
+$('#reduce-toggle').addEventListener('change', (e) => applyReduce(e.target.checked, true));
+
+const chapters = $('#chapters'), sceneMode = $('#scene-mode');
+let lastFocus = null;
+function openChapters() {
+  closeHudMenu();
+  lastFocus = document.activeElement;
+  chapters.hidden = false;
+  chapters.classList.remove('is-closing');
+  sceneMode.inert = true;
+  $('.chapters-sheet [data-close-chapters]').focus();
+}
+function closeChapters({ restore = true } = {}) {
+  if (chapters.hidden) return false;
+  sceneMode.inert = false;
+  const done = () => { chapters.hidden = true; chapters.classList.remove('is-closing'); };
+  if (reduced()) done(); else { chapters.classList.add('is-closing'); setTimeout(done, 240); }
+  if (restore) lastFocus?.focus?.({ preventScroll: true });
+  return true;
+}
+$$('[data-open-chapters]').forEach((b) => b.addEventListener('click', openChapters));
+$$('[data-close-chapters]').forEach((b) => b.addEventListener('click', () => closeChapters()));
+chapters.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const f = $$('a[href], button, input', $('.chapters-sheet'));
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+chapters.addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  if (a.matches('[aria-current="page"]')) { e.preventDefault(); closeChapters({ restore: false }); lockUntil = 0; setActive(0, { focus: true }); }
+  else if (a.matches('[data-mode-link]')) { e.preventDefault(); closeChapters({ restore: false }); applyMode('article', true); }
+  else closeChapters({ restore: false }); // other pages: the slate takes over
+});
 
 /* ================================================================ start */
 const viewHash = new RegExp(`^#/${SLUG}/(\\d+)$`);
@@ -373,6 +509,8 @@ active = start; // so applyTheme draws the right views
 applyTheme(root.dataset.theme);
 active = -1;
 setActive(start);
+applyReduce(reduced());
+applyMode(root.dataset.mode === 'article' ? 'article' : 'scene');
 // Arriving behind the slate (slate.js): as the board drops away, this view's text comes in.
 const slate = window.Slate;
 if (slate?.arriving && !reduced()) root.classList.add('is-moving');
