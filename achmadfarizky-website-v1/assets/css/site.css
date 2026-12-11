@@ -511,3 +511,22 @@ html:not(.js) [data-theme-toggle], html:not(.js) .lib-chips { display: none; }
   .st-next-text strong { font-size: 16px; }
   .story-index .lib-grid { padding-bottom: 48px; }
 }
+
+/* ================================================================ DRAFT NOTICE
+   One line across the top of every page (they all load this file): black, white text, as on board H01 of the design canvas.
+   The words are in `content` below. Everything that is pinned to the top of the window moves down by --notice-h.
+   To take the notice away, delete this whole block. */
+:root { --notice-h: 26px; }
+html::before {
+  content: 'This website is under development. This is a draft, still under review.';
+  position: fixed; z-index: 250; left: 0; right: 0; top: 0; height: var(--notice-h); padding: 0 12px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+  background: #000000; color: #FFFFFF; font: 600 13px/1 var(--font-body); letter-spacing: 0.01em;
+}
+html { scroll-padding-top: var(--notice-h); }
+body { padding-top: var(--notice-h); }
+.hud-top, .chapters, .library, .art-header { top: var(--notice-h); }
+.art-toc { top: calc(136px + var(--notice-h)); }
+.skip-link:focus { top: calc(16px + var(--notice-h)); }
+@media (max-width: 560px) { html::before { content: 'Under development: a draft, still under review'; font-size: 12px; } }
+@media print { html::before { position: absolute; } }

@@ -30,6 +30,10 @@ Then open <http://localhost:8000/>. Views have their own links: `#/home/1` … `
 
 Links to sections that have no page yet point to `#`.
 
+### Draft notice
+
+Every page shows one black line across the top: "This website is under development. This is a draft, still under review." (a shorter wording on phones). It is one block at the end of `assets/css/site.css`, "DRAFT NOTICE": the words are in its `content`, and everything pinned to the top of the window moves down by `--notice-h`. Delete that block to take the notice away.
+
 ### Camera moves
 
 Going to the next or previous view, the camera travels from one view's position to the other in 1.5 s (`CAMERA` in `app.js`). The old view's text stays painted in the room while the camera leaves. When it arrives, the new view's own things come in: loose things, then papers put up one by one (slightly curled, smoothed down from the top), then labels, then the text line by line (`tag()` in `board.js`, `ev-*` rules in `university.css`).
