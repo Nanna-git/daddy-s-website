@@ -521,7 +521,7 @@ html::before {
   content: 'This website is under development. This is a draft, still under review.';
   position: fixed; z-index: 250; left: 0; right: 0; top: 0; height: var(--notice-h); padding: 0 12px;
   display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-  background: #000000; color: #FFFFFF; font: 600 13px/1 var(--font-body); letter-spacing: 0.01em;
+  background: #000000; color: #FFFFFF; font: 400 13px/1 var(--font-body); letter-spacing: 0.01em;
 }
 html { scroll-padding-top: var(--notice-h); }
 body { padding-top: var(--notice-h); }
